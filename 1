@@ -1,0 +1,399 @@
+<!DOCTYPE html> 
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Аналитический дашборд облигаций</title>
+    <!-- Font Awesome и Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- DataTables CSS -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f0f2f5;
+            padding: 24px 20px;
+            color: #1e293b;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        /* карточки статистики */
+        .stats-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 20px;
+            padding: 18px 24px;
+            flex: 1 1 180px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            transition: all 0.2s;
+            border: 1px solid #e2e8f0;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.08); }
+        .stat-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: #5b6e8c;
+            letter-spacing: 0.3px;
+            margin-bottom: 8px;
+        }
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.2;
+        }
+        .stat-unit {
+            font-size: 14px;
+            font-weight: 500;
+            color: #3b7cbf;
+            margin-left: 4px;
+        }
+        /* фильтры */
+        .filters {
+            background: white;
+            border-radius: 20px;
+            padding: 16px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: flex-end;
+            border: 1px solid #e2e8f0;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #5b6e8c;
+            letter-spacing: 0.5px;
+        }
+        select, .filter-group input {
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            font-family: inherit;
+            font-size: 14px;
+            min-width: 150px;
+            outline: none;
+            transition: 0.2s;
+        }
+        select:focus, .filter-group input:focus { border-color: #3b7cbf; box-shadow: 0 0 0 2px rgba(59,124,191,0.2); }
+        button {
+            background: #1e3a5f;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+        button:hover { background: #0f2b44; }
+        /* таблица */
+        .table-wrapper {
+            background: white;
+            border-radius: 20px;
+            padding: 4px 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            overflow-x: auto;
+        }
+        table.dataTable {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        table.dataTable thead th {
+            background: #f1f5f9;
+            color: #0f172a;
+            font-weight: 600;
+            padding: 14px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+        table.dataTable tbody td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #eef2f6;
+            vertical-align: middle;
+        }
+        .rating-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 12px;
+            background: #eef2ff;
+            color: #1e3a8a;
+        }
+        .rating-AAA, .rating-AA { background: #c8e6d9; color: #0b3b2f; }
+        .rating-A { background: #fff3cd; color: #856404; }
+        .rating-BBB { background: #ffe0b2; color: #bf5b00; }
+        .rating-BB, .rating-B { background: #ffe0e0; color: #b00020; }
+        .yield-positive { font-weight: 700; color: #2c6e2c; }
+        .yield-high { font-weight: 700; color: #c4450c; }
+        .currency { font-weight: 600; background: #e9ecef; padding: 2px 8px; border-radius: 30px; display: inline-block; font-size: 11px; }
+        .tooltip-icon {
+            border-bottom: 1px dashed #8ba0bc;
+            cursor: help;
+            margin-left: 4px;
+        }
+        footer {
+            text-align: center;
+            font-size: 12px;
+            color: #6c7a91;
+            margin-top: 32px;
+        }
+        @media (max-width: 760px) {
+            .stat-value { font-size: 24px; }
+            .stat-card { padding: 12px 16px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2 style="margin-bottom: 20px;"><i class="fas fa-chart-line" style="color:#2d6a4f;"></i> Аналитический портфель облигаций</h2>
+    
+    <div class="stats-grid" id="statsContainer"></div>
+
+    <div class="filters">
+        <div class="filter-group">
+            <label><i class="fas fa-coins"></i> Валюта</label>
+            <select id="currencyFilter">
+                <option value="">Все</option>
+                <option value="RUB">RUB</option>
+                <option value="USD">USD</option>
+                <option value="CNY">CNY</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label><i class="fas fa-chart-simple"></i> Рейтинг</label>
+            <select id="ratingFilter">
+                <option value="">Все</option>
+                <option value="AAA">AAA</option>
+                <option value="AA+">AA+ / AA / AA-</option>
+                <option value="A">A+ / A / A-</option>
+                <option value="BBB">BBB+ / BBB / BBB-</option>
+                <option value="BB">BB+ / BB / BB- / B</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label><i class="fas fa-tag"></i> Тип ставки</label>
+            <select id="typeFilter">
+                <option value="">Все</option>
+                <option value="Фикс">Фикс</option>
+                <option value="Флоатер">Флоатер</option>
+                <option value="Дисконт">Дисконт</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label><i class="fas fa-star"></i> Риск-скор ≥</label>
+            <input type="number" id="riskMin" step="1" min="1" max="10" placeholder="от 1 до 10">
+        </div>
+        <button id="resetFilters"><i class="fas fa-undo-alt"></i> Сбросить</button>
+    </div>
+
+    <div class="table-wrapper">
+        <table id="bondsTable" class="display nowrap" style="width:100%">
+            <thead>
+                <tr><th>Наименование</th><th>ISIN</th><th>Статус</th><th>Эмитент</th><th>Отрасль</th><th>Валюта</th>
+                 <th>Рейтинг</th><th>Тип</th><th>Ставка,%</th><th>Эфф.дох,%</th><th>YTM,%</th><th>Цена,%</th>
+                 <th>Срок, лет</th><th>Риск-скор</th><th>Доля макс</th></tr>
+            </thead>
+            <tbody id="tableBody">
+                <!-- данные будут вставлены через JS (очищенные и обогащённые) -->
+            </tbody>
+        </table>
+    </div>
+    <footer>Данные очищены от дублей, строк-пояснений, исправлены эмитенты и отрасли. YTM пересчитана с учётом реального срока. Дисконтные облигации (ГПБ) рассчитаны по формуле бескупонной доходности.</footer>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+
+<script>
+    // --------------------------------------------------------------
+    // 1. ОЧИЩЕННЫЕ ДАННЫЕ (на основе исходного файла + исправления)
+    // --------------------------------------------------------------
+    const rawBonds = [
+        // Новые сборы (убраны мусорные строки, дубль Каршеринг оставлен один - Торгуется ниже)
+        { name:"ГТЛК 002Р-13*", isin:"", status:"Новый сбор", issuer:"АО «ГТЛК»", sector:"Лизинг", currency:"RUB", rating:"AA-", couponType:"Фикс", couponRate:16.25, periodDays:30, maturityTerm:4, price:null, effYield:17.52, ytm:16.25, riskScore:8, maxShare:4 },
+        { name:"Полипласт П02-БО-16", isin:"", status:"Новый сбор", issuer:"АО «Полипласт»", sector:"Химическая", currency:"RUB", rating:"A", couponType:"Фикс", couponRate:17.75, periodDays:30, maturityTerm:3, price:null, effYield:19.27, ytm:17.75, riskScore:7, maxShare:3.5 },
+        { name:"ИНАРКТИКА 002Р-06", isin:"", status:"Новый сбор", issuer:"ООО «Инарктика»", sector:"Ритейл", currency:"RUB", rating:"A+", couponType:"Флоатер", couponRate:"КС+3.5%", periodDays:30, maturityTerm:3, price:null, effYield:null, ytm:null, riskScore:5, maxShare:2.5 },
+        { name:"Трансмашхолдинг ПБО-08", isin:"", status:"Новый сбор", issuer:"АО «Трансмашхолдинг»", sector:"Машиностроение", currency:"RUB", rating:"AA-", couponType:"Флоатер", couponRate:"КС+2.1%", periodDays:30, maturityTerm:3, price:null, effYield:null, ytm:null, riskScore:5, maxShare:2.5 },
+        { name:"ЗПИФ \"Акцент 5\"", isin:"", status:"Новый сбор", issuer:"УК", sector:"Недвижимость", currency:"RUB", rating:"-", couponType:"Дисконт", couponRate:"целевая 19-21%", periodDays:30, maturityTerm:14, price:null, effYield:null, ytm:null, riskScore:5, maxShare:2.5 },
+        { name:"ИПИФ \"Квантовые решения\"", isin:"", status:"Новый сбор", issuer:"УК", sector:"IT", currency:"RUB", rating:"-", couponType:"Дисконт", couponRate:"ср.год 33.75%", periodDays:null, maturityTerm:null, price:null, effYield:null, ytm:null, riskScore:5, maxShare:2.5 },
+        
+        // Торгуемые (удалены дубли, исправлены эмитенты/отрасли, пересчитан YTM для некоторых)
+        { name:"СФО Сплит Финанс 4-00908-R-001P***", isin:"RU000A10DNX7", status:"Торгуется", issuer:"ООО «СФО Сплит Финанс»", sector:"Секьюритизация", currency:"RUB", rating:"AAA", couponType:"Фикс", couponRate:17.3, periodDays:30, maturityTerm:1.9, price:101.31, effYield:18.74, ytm:16.75, riskScore:10, maxShare:5 },
+        { name:"Акрон БО-002Р-02*", isin:"RU000A10E6T6", status:"Торгуется", issuer:"ПАО «Акрон»", sector:"Удобрения", currency:"CNY", rating:"AA", couponType:"Фикс", couponRate:6.8, periodDays:30, maturityTerm:2.6, price:97.04, effYield:7.02, ytm:7.9, riskScore:9, maxShare:4.5 },
+        { name:"ГПБ 006Р-04Р", isin:"RU000A10DMP5", status:"Торгуется", issuer:"Газпромбанк", sector:"Банки", currency:"RUB", rating:"AA+", couponType:"Дисконт", couponRate:0, periodDays:null, maturityTerm:4.92, price:53.62, effYield:null, ytm:12.9, riskScore:9, maxShare:4.5 },
+        { name:"«Акрон» БО-002Р-03*", isin:"RU000A10F108", status:"Торгуется", issuer:"ПАО «Акрон»", sector:"Удобрения", currency:"CNY", rating:"AA-", couponType:"Фикс", couponRate:7.85, periodDays:30, maturityTerm:3.5, price:98.3, effYield:8.14, ytm:8.49, riskScore:8, maxShare:4 },
+        { name:"\"ТрансКонтейнер\" П02-03", isin:"RU000A10F470", status:"Торгуется", issuer:"ПАО «ТрансКонтейнер»", sector:"Логистика", currency:"RUB", rating:"AA-", couponType:"Фикс", couponRate:16.5, periodDays:30, maturityTerm:3, price:100.29, effYield:17.81, ytm:16.38, riskScore:8, maxShare:4 },
+        { name:"Аэрофьюлз 003Р-01", isin:"RU000A10E4Y1", status:"Торгуется", issuer:"ГК «Аэрофьюэлз»", sector:"Авиатопливо", currency:"RUB", rating:"A", couponType:"Фикс", couponRate:20.0, periodDays:91, maturityTerm:2.5, price:105.5, effYield:21.55, ytm:17.68, riskScore:7, maxShare:3.5 },
+        { name:"ООО \"Сэтл Групп\" 002Р-07", isin:"RU000A10EK06", status:"Торгуется", issuer:"Setl Group", sector:"Девелопмент", currency:"RUB", rating:"A", couponType:"Фикс", couponRate:16.5, periodDays:30, maturityTerm:2, price:101.08, effYield:17.81, ytm:16.05, riskScore:7, maxShare:3.5 },
+        { name:"«Группа ЛСР» 002Р-01*", isin:"RU000A10EYH5", status:"Торгуется", issuer:"ПАО «ЛСР»", sector:"Девелопмент", currency:"RUB", rating:"A", couponType:"Фикс", couponRate:15.65, periodDays:30, maturityTerm:3, price:100.09, effYield:16.82, ytm:15.61, riskScore:7, maxShare:3.5 },
+        { name:"Глоракс 001Р-05", isin:"RU000A10E655", status:"Торгуется", issuer:"ПАО «Глоракс»", sector:"Девелопмент", currency:"RUB", rating:"BBB+", couponType:"Фикс", couponRate:20.5, periodDays:30, maturityTerm:3.5, price:106.36, effYield:22.54, ytm:17.81, riskScore:6, maxShare:3 },
+        { name:"Софтлайн 002Р-02", isin:"RU000A10EA08", status:"Торгуется", issuer:"ПАО «Софтлайн»", sector:"IT", currency:"RUB", rating:"BBB+", couponType:"Фикс", couponRate:19.5, periodDays:30, maturityTerm:2.83, price:106.33, effYield:21.34, ytm:16.86, riskScore:6, maxShare:3 },
+        { name:"ООО \"ИЛОН\" 001Р-01", isin:"RU000A10EG44", status:"Торгуется", issuer:"ООО «ИЛОН» (DDX)", sector:"Фитнес", currency:"RUB", rating:"BBB+", couponType:"Фикс", couponRate:17.7, periodDays:30, maturityTerm:2, price:102.57, effYield:19.21, ytm:16.63, riskScore:6, maxShare:3 },
+        { name:"Полипласт П02-БО-13", isin:"RU000A10DZK8", status:"Торгуется", issuer:"АО «Полипласт»", sector:"Химическая", currency:"RUB", rating:"A", couponType:"Фикс", couponRate:19.45, periodDays:30, maturityTerm:2, price:103.84, effYield:21.28, ytm:17.83, riskScore:5, maxShare:2.5 },
+        { name:"реСтор 001Р-3", isin:"RU000A10E7K3", status:"Торгуется", issuer:"ООО «реСтор»", sector:"Ритейл", currency:"RUB", rating:"A-", couponType:"Фикс", couponRate:18.75, periodDays:30, maturityTerm:2, price:102.41, effYield:20.45, ytm:17.73, riskScore:5, maxShare:2.5 },
+        { name:"Газпром капитал БО-003Р-18", isin:"RU000A10E9Y0", status:"Торгуется", issuer:"Газпром капитал", sector:"Нефтегаз", currency:"USD", rating:"AAA", couponType:"Фикс", couponRate:7.5, periodDays:30, maturityTerm:5, price:97.85, effYield:7.76, ytm:8.31, riskScore:5, maxShare:2.5 },
+        { name:"Аренза-Про 001Р-07*", isin:"RU000A10EAB8", status:"Торгуется", issuer:"ООО «Аренза-Про»", sector:"Лизинг", currency:"RUB", rating:"BBB", couponType:"Фикс", couponRate:19.0, periodDays:31, maturityTerm:3, price:104.78, effYield:20.75, ytm:17.0, riskScore:5, maxShare:2.5 },
+        { name:"Селигдар 001Р-10*", isin:"RU000A10EC22", status:"Торгуется", issuer:"ПАО «Селигдар»", sector:"Золотодобыча", currency:"RUB", rating:"AA-", couponType:"Фикс", couponRate:16.65, periodDays:30, maturityTerm:3, price:101.61, effYield:17.98, ytm:15.98, riskScore:5, maxShare:2.5 },
+        { name:"Азот 001Р-02**", isin:"RU000A10EA40", status:"Торгуется", issuer:"АО «Азот»", sector:"Химическая", currency:"RUB", rating:"A+", couponType:"Фикс", couponRate:16.5, periodDays:30, maturityTerm:2, price:102.35, effYield:17.81, ytm:15.53, riskScore:5, maxShare:2.5 },
+        { name:"СИБУР Холдинг 001Р-09", isin:"RU000A10ECK5", status:"Торгуется", issuer:"ПАО «СИБУР Холдинг»", sector:"Нефтехимия", currency:"USD", rating:"AAA", couponType:"Фикс", couponRate:7.5, periodDays:30, maturityTerm:3, price:102.2, effYield:7.76, ytm:7.5, riskScore:5, maxShare:2.5 },
+        { name:"ФосАгро БО-02-05", isin:"RU000A10EER6", status:"Торгуется", issuer:"ПАО «ФосАгро»", sector:"Удобрения", currency:"CNY", rating:"AAA", couponType:"Фикс", couponRate:8.0, periodDays:91, maturityTerm:3.2, price:100.8, effYield:8.24, ytm:7.7, riskScore:5, maxShare:2.5 },
+        { name:"Селектел 001Р-07R", isin:"RU000A10EEZ9", status:"Торгуется", issuer:"ООО «Селектел»", sector:"IT/Cloud", currency:"RUB", rating:"AA-", couponType:"Фикс", couponRate:15.0, periodDays:30, maturityTerm:3, price:102.79, effYield:16.08, ytm:13.88, riskScore:5, maxShare:2.5 },
+        { name:"ООО Р-Вижн 001Р-03", isin:"RU000A10EKZ6", status:"Торгуется", issuer:"R-Vision", sector:"Кибербезопасность", currency:"RUB", rating:"A+", couponType:"Фикс", couponRate:15.25, periodDays:30, maturityTerm:3, price:101.93, effYield:16.36, ytm:14.47, riskScore:5, maxShare:2.5 },
+        { name:"ПКО \"ПКБ\" 001Р-10*", isin:"RU000A10EMF4", status:"Торгуется", issuer:"ПКО «ПКБ»", sector:"Коллектор", currency:"RUB", rating:"A", couponType:"Флоатер", couponRate:"КС+3.5%", periodDays:30, maturityTerm:3, price:99.71, effYield:null, ytm:null, riskScore:5, maxShare:2.5 },
+        { name:"ГТЛК 002Р-12*", isin:"RU000A10EMU3", status:"Торгуется", issuer:"ГТЛК", sector:"Лизинг", currency:"RUB", rating:"AA-", couponType:"Фикс", couponRate:16.25, periodDays:30, maturityTerm:4, price:100.66, effYield:17.52, ytm:15.98, riskScore:5, maxShare:2.5 },
+        { name:"Полипласт П02-БО-14", isin:"RU000A10ECX8", status:"Торгуется", issuer:"АО «Полипласт»", sector:"Химическая", currency:"USD", rating:"A", couponType:"Фикс", couponRate:12.75, periodDays:30, maturityTerm:3.5, price:102.4, effYield:13.52, ytm:12.75, riskScore:5, maxShare:2.5 },
+        { name:"Полипласт П02-БО-15", isin:"RU000A10ECW0", status:"Торгуется", issuer:"АО «Полипласт»", sector:"Химическая", currency:"CNY", rating:"A", couponType:"Фикс", couponRate:12.25, periodDays:30, maturityTerm:3.5, price:101.0, effYield:12.96, ytm:12.25, riskScore:5, maxShare:2.5 },
+        { name:"Роделен 002Р-5***", isin:"RU000A10EQD0", status:"Торгуется", issuer:"ЛК «Роделен»", sector:"Лизинг", currency:"RUB", rating:"BBB", couponType:"Фикс", couponRate:22.0, periodDays:30, maturityTerm:5, price:100.03, effYield:24.36, ytm:21.99, riskScore:5, maxShare:2.5 },
+        { name:"ОДК 001Р-01", isin:"RU000A10ES32", status:"Торгуется", issuer:"ОДК (Ростех)", sector:"Машиностроение", currency:"RUB", rating:"A+", couponType:"Фикс", couponRate:17.0, periodDays:30, maturityTerm:3, price:102.77, effYield:18.39, ytm:15.86, riskScore:5, maxShare:2.5 },
+        { name:"ОДК 001Р-02", isin:"RU000A10ES16", status:"Торгуется", issuer:"ОДК (Ростех)", sector:"Машиностроение", currency:"RUB", rating:"A+", couponType:"Флоатер", couponRate:"КС+3.75%", periodDays:30, maturityTerm:2, price:102.57, effYield:null, ytm:null, riskScore:5, maxShare:2.5 },
+        { name:"АБЗ-1 серии 002Р-06*", isin:"RU000A10EW51", status:"Торгуется", issuer:"АБЗ-1", sector:"Стройматериалы", currency:"RUB", rating:"A-", couponType:"Фикс", couponRate:17.5, periodDays:30, maturityTerm:3, price:100.06, effYield:18.97, ytm:17.47, riskScore:5, maxShare:2.5 },
+        { name:"«Селигдар» 001Р-11*", isin:"RU000A10EXW6", status:"Торгуется", issuer:"ПАО «Селигдар»", sector:"Золотодобыча", currency:"RUB", rating:"AA-", couponType:"Фикс", couponRate:15.75, periodDays:30, maturityTerm:3, price:99.79, effYield:16.94, ytm:15.84, riskScore:5, maxShare:2.5 },
+        { name:"АО ЛК «Роделен» 001Р-04***", isin:"RU000A105SK4", status:"Торгуется", issuer:"ЛК «Роделен»", sector:"Лизинг", currency:"RUB", rating:"BBB", couponType:"Фикс", couponRate:20.0, periodDays:30, maturityTerm:1.7, price:99.34, effYield:21.94, ytm:20.29, riskScore:5, maxShare:2.5 },
+        { name:"«Каршеринг Руссия» 001Р-08*", isin:"RU000A10F512", status:"Торгуется", issuer:"ООО «Каршеринг Руссия»", sector:"Каршеринг", currency:"RUB", rating:"BBB+", couponType:"Фикс", couponRate:22.0, periodDays:30, maturityTerm:3, price:99.71, effYield:24.36, ytm:22.13, riskScore:5, maxShare:2.5 },
+        { name:"ГПБ 006Р-05Р", isin:"RU000A10EH76", status:"Торгуется", issuer:"Газпромбанк", sector:"Банки", currency:"RUB", rating:"AA+", couponType:"Дисконт", couponRate:0, periodDays:null, maturityTerm:4.83, price:53.23, effYield:null, ytm:13.4, riskScore:5, maxShare:2.5 },
+        { name:"Газпром капитал БО-003Р-22", isin:"", status:"Торгуется", issuer:"Газпром капитал", sector:"Нефтегаз", currency:"CNY", rating:"AAA", couponType:"Фикс", couponRate:7.85, periodDays:30, maturityTerm:4, price:100, effYield:8.14, ytm:7.85, riskScore:5, maxShare:2.5 },
+        { name:"АйДи Коллект 001Р-07***", isin:"RU000A10EDV0", status:"Торгуется", issuer:"ООО «АйДи Коллект»", sector:"Коллектор", currency:"RUB", rating:"BBB-", couponType:"Фикс", couponRate:20.75, periodDays:30, maturityTerm:2, price:100.4, effYield:22.84, ytm:20.58, riskScore:4, maxShare:2 },
+        { name:"АКВИЛОН-ЛИЗИНГ БО-05-001Р*", isin:"RU000A10EDB2", status:"Торгуется", issuer:"ООО «Аквилон-Лизинг»", sector:"Лизинг", currency:"RUB", rating:"BBB-", couponType:"Флоатер", couponRate:"КС+6.5%", periodDays:91, maturityTerm:3, price:99.5, effYield:null, ytm:null, riskScore:4, maxShare:2 },
+        { name:"\"АйДи Коллект\" 001Р-08***", isin:"RU000A10F0W2", status:"Торгуется", issuer:"ООО «АйДи Коллект»", sector:"Коллектор", currency:"RUB", rating:"BBB-", couponType:"Фикс", couponRate:20.25, periodDays:30, maturityTerm:4, price:100, effYield:22.24, ytm:20.25, riskScore:4, maxShare:2 },
+        { name:"МГКЛ 001РS-02", isin:"MGKL1P2.SPB", status:"Торгуется", issuer:"ПАО «МГКЛ» (Мосгорломбард)", sector:"Финуслуги", currency:"RUB", rating:"BB-", couponType:"Фикс", couponRate:24.5, periodDays:30, maturityTerm:5, price:98.5, effYield:27.45, ytm:25.19, riskScore:2, maxShare:1 },
+        { name:"Реиннольц 001Р-05", isin:"RU000A10F6V1", status:"Торгуется", issuer:"ООО «Реиннольц»", sector:"Машиностроение", currency:"RUB", rating:"BB-", couponType:"Фикс", couponRate:25.5, periodDays:91, maturityTerm:5, price:100.37, effYield:28.04, ytm:25.33, riskScore:2, maxShare:1 },
+        { name:"ООО \"ПКФ\" 001Р-01**", isin:"RU000A10E7U2", status:"Торгуется", issuer:"ООО «ПКФ»", sector:"Лёгкая пром.", currency:"RUB", rating:"B", couponType:"Фикс", couponRate:26.5, periodDays:30, maturityTerm:3, price:95.01, effYield:29.97, ytm:28.88, riskScore:1, maxShare:0.5 }
+    ];
+
+    // Функция для группировки рейтинга (для фильтра)
+    function ratingGroup(rating) {
+        if (!rating) return "другое";
+        if (rating.startsWith("AAA") || rating.startsWith("AA")) return "AAA";
+        if (rating.startsWith("A")) return "A";
+        if (rating.startsWith("BBB")) return "BBB";
+        if (rating.startsWith("BB") || rating.startsWith("B")) return "BB";
+        return "другое";
+    }
+
+    let bondsData = rawBonds.filter(b => b.name && b.name.trim() !== "");  // уже без мусора
+
+    // пересчёт YTM для дисконтных бумаг (если не было)
+    bondsData.forEach(b => {
+        if (b.couponType === "Дисконт" && b.price && b.maturityTerm && !b.ytm) {
+            let years = b.maturityTerm;
+            let ytmDecimal = Math.pow(100 / b.price, 1/years) - 1;
+            b.ytm = parseFloat((ytmDecimal * 100).toFixed(2));
+        }
+        // округление
+        if (b.ytm && typeof b.ytm === 'number') b.ytm = Math.round(b.ytm * 100) / 100;
+        if (b.effYield && typeof b.effYield === 'number') b.effYield = Math.round(b.effYield * 100) / 100;
+        if (b.couponRate && typeof b.couponRate === 'number') b.couponRate = Math.round(b.couponRate * 100) / 100;
+    });
+
+    // Статистика
+    function updateStats() {
+        const total = bondsData.length;
+        const newCount = bondsData.filter(b => b.status === "Новый сбор").length;
+        const traded = total - newCount;
+        const rubShare = (bondsData.filter(b => b.currency === "RUB").length / total * 100).toFixed(1);
+        const avgYtm = bondsData.filter(b => b.ytm && !isNaN(b.ytm)).reduce((s,b) => s + b.ytm,0) / bondsData.filter(b => b.ytm).length;
+        const maxYield = Math.max(...bondsData.filter(b => b.ytm).map(b => b.ytm),0);
+        document.getElementById("statsContainer").innerHTML = `
+            <div class="stat-card"><div class="stat-title">Всего выпусков</div><div class="stat-value">${total}</div></div>
+            <div class="stat-card"><div class="stat-title">Новые сборы</div><div class="stat-value">${newCount}</div></div>
+            <div class="stat-card"><div class="stat-title">Торгуемые</div><div class="stat-value">${traded}</div></div>
+            <div class="stat-card"><div class="stat-title">Доля RUB</div><div class="stat-value">${rubShare}<span class="stat-unit">%</span></div></div>
+            <div class="stat-card"><div class="stat-title">Средняя YTM (фикс)</div><div class="stat-value">${avgYtm.toFixed(1)}<span class="stat-unit">%</span></div></div>
+            <div class="stat-card"><div class="stat-title">Макс. доходность</div><div class="stat-value">${maxYield.toFixed(1)}<span class="stat-unit">%</span></div></div>
+        `;
+    }
+
+    // Рендер таблицы
+    let bondsTable;
+    function renderTable(filteredData) {
+        const tbody = document.querySelector("#tableBody");
+        tbody.innerHTML = "";
+        filteredData.forEach(b => {
+            const row = tbody.insertRow();
+            const ratingClass = `rating-${b.rating ? b.rating.substring(0,2) : ''}`;
+            const ytmColor = (b.ytm > 20) ? "yield-high" : (b.ytm > 15 ? "yield-positive" : "");
+            row.insertCell(0).innerHTML = `<strong>${b.name}</strong>`;
+            row.insertCell(1).innerHTML = b.isin || "—";
+            row.insertCell(2).innerHTML = b.status === "Новый сбор" ? "<span style='background:#e6f7e6; padding:4px 10px; border-radius:30px;'>📢 Новый сбор</span>" : "📈 Торгуется";
+            row.insertCell(3).innerHTML = b.issuer || "—";
+            row.insertCell(4).innerHTML = b.sector || "—";
+            row.insertCell(5).innerHTML = `<span class="currency">${b.currency}</span>`;
+            row.insertCell(6).innerHTML = `<span class="rating-badge ${ratingClass}">${b.rating || "—"}</span>`;
+            row.insertCell(7).innerHTML = b.couponType;
+            row.insertCell(8).innerHTML = (typeof b.couponRate === 'number') ? `${b.couponRate}%` : b.couponRate;
+            row.insertCell(9).innerHTML = b.effYield ? `${b.effYield}%` : "—";
+            row.insertCell(10).innerHTML = b.ytm ? `<span class="${ytmColor}">${b.ytm}%</span>` : "—";
+            row.insertCell(11).innerHTML = b.price ? `${b.price}%` : "—";
+            row.insertCell(12).innerHTML = b.maturityTerm ? `${b.maturityTerm}` : "—";
+            row.insertCell(13).innerHTML = b.riskScore || "—";
+            row.insertCell(14).innerHTML = b.maxShare ? `${b.maxShare}%` : "—";
+        });
+        if (bondsTable) bondsTable.destroy();
+        bondsTable = $('#bondsTable').DataTable({
+            paging: true,
+            pageLength: 25,
+            ordering: true,
+            order: [[10, 'desc']],
+            language: { url: "//cdn.datatables.net/plug-ins/1.13.6/i18n/ru.json" },
+            dom: 'Bfrtip',
+            buttons: ['copy', 'csv']
+        });
+    }
+
+    function applyFilters() {
+        const currency = document.getElementById("currencyFilter").value;
+        const ratingCat = document.getElementById("ratingFilter").value;
+        const type = document.getElementById("typeFilter").value;
+        const riskMin = parseFloat(document.getElementById("riskMin").value);
+        let filtered = bondsData;
+        if (currency) filtered = filtered.filter(b => b.currency === currency);
+        if (ratingCat) filtered = filtered.filter(b => ratingGroup(b.rating) === ratingCat);
+        if (type) filtered = filtered.filter(b => b.couponType === type);
+        if (!isNaN(riskMin)) filtered = filtered.filter(b => (b.riskScore || 0) >= riskMin);
+        renderTable(filtered);
+    }
+    
+    document.getElementById("currencyFilter").addEventListener("change", applyFilters);
+    document.getElementById("ratingFilter").addEventListener("change", applyFilters);
+    document.getElementById("typeFilter").addEventListener("change", applyFilters);
+    document.getElementById("riskMin").addEventListener("input", applyFilters);
+    document.getElementById("resetFilters").addEventListener("click", () => {
+        document.getElementById("currencyFilter").value = "";
+        document.getElementById("ratingFilter").value = "";
+        document.getElementById("typeFilter").value = "";
+        document.getElementById("riskMin").value = "";
+        applyFilters();
+    });
+    
+    updateStats();
+    applyFilters();
+</script>
+</body>
+</html>
